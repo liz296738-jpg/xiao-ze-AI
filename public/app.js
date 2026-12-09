@@ -1,5 +1,8 @@
 const byId = id => document.getElementById(id);
-const storageKey = 'xiaoze.admin.history.v1';
+const storageKey = () => signedIn ? 'xiaoze.admin.history.v1' : 'xiaoze.guest.history.v1';
+let remaining = null;
+let demoMode = true;
+function updateMode() { byId('mode').textContent = (demoMode ? '演示模式' : 'DeepSeek') + (signedIn ? ' · 管理员' : ' · 访客剩余 ' + (remaining ?? '…') + ' 次'); }
 const defaultNotice = 'AI 生成的回答可能有误，请核实重要信息。';
 let signedIn = false;
 let conversations = [];
@@ -36,7 +39,7 @@ function current() {
 
 function save() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(conversations));
+    localStorage.setItem(storageKey(), JSON.stringify(conversations));
   } catch {
     return false;
   }
@@ -58,7 +61,7 @@ function render() {
   byId('conversation-title').textContent = chat?.title || '新对话';
   byId('welcome').hidden = Boolean(chat?.messages.length);
   byId('send').disabled = Boolean(pending);
-  if (!conversations.length) list.append(element('p', signedIn ? '还没有聊天记录' : '登录后查看聊天历史', 'empty'));
+  if (!conversations.length) list.append(element('p', '还没有聊天记录', 'empty'));
 
   for (const item of conversations) {
     const row = element('div', '', 'history-row' + (item.id === activeId ? ' active' : ''));
@@ -104,11 +107,11 @@ function render() {
 
 function applySession(session) {
   signedIn = session.signedIn;
-  byId('mode').textContent = session.demo ? '演示模式' : 'DeepSeek';
+  demoMode = session.demo; remaining = session.remaining; updateMode();
   conversations = [];
-  if (signedIn) {
+  {
     try {
-      const stored = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      const stored = JSON.parse(localStorage.getItem(storageKey()) || '[]');
       if (Array.isArray(stored)) conversations = stored;
     } catch {
       notice('浏览器里的聊天记录无法读取。');
@@ -171,7 +174,7 @@ byId('composer').onsubmit = async event => {
   const input = byId('prompt');
   const content = input.value.trim();
   if ((!content && !image) || pending) return;
-  if (!signedIn) return showLogin();
+  if (!signedIn && remaining === 0) { showLogin(); byId('login-error').textContent = '20 次免费试用已用完，请登录管理员账户。'; return; }
   let chat = current();
   if (!chat) {
     const title = content || image.name;
@@ -193,6 +196,7 @@ byId('composer').onsubmit = async event => {
     while (messages.length > 1 && JSON.stringify(messages).length > 8_000_000) messages.shift();
     const answer = await request('/api/chat', {messages});
     chat.messages.push({role:'assistant', content:answer.reply});
+    remaining = answer.remaining; updateMode();
     if (conversations.includes(chat) && !save()) notice('浏览器存储空间不足，本次对话暂时只显示在当前页面。');
   } catch (error) {
     chat.messages.pop();
@@ -205,6 +209,7 @@ byId('composer').onsubmit = async event => {
       if (activeId === chat.id) activeId = null;
     }
     notice(error.message);
+    if (!signedIn) { try { const status = await request('/api/session'); remaining = status.remaining; updateMode(); } catch {} if (remaining === 0 && !byId('login').open) { showLogin(); byId('login-error').textContent = '20 次免费试用已用完，请登录管理员账户。'; } }
   } finally {
     if (pending === chat) pending = null;
     render();
@@ -213,6 +218,7 @@ byId('composer').onsubmit = async event => {
 
 byId('login-form').onsubmit = async event => {
   event.preventDefault();
+  if (pending) return;
   const form = event.currentTarget;
   const submit = form.querySelector('[type=submit]');
   submit.disabled = true;
@@ -232,10 +238,11 @@ byId('account').onclick = async () => {
   sidebar(false);
   if (!signedIn) return showLogin();
   try {
-    await request('/api/logout', {});
+    if (pending) return notice('请等当前回答结束后再退出。');
+    const session = await request('/api/logout', {});
     byId('prompt').value = '';
     setImage(null);
-    applySession({signedIn:false, demo:byId('mode').textContent === '演示模式'});
+    applySession(session);
     notice('已退出登录。');
   } catch (error) {
     notice(error.message);
