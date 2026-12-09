@@ -101,3 +101,196 @@ dialog input { padding:10px; border:1px solid #dfe1ee; border-radius:9px; min-wi
 .dark .markdown pre,.dark .markdown code,.dark .markdown th,.dark .file-icon{background:#30303a}
 .dark .markdown pre code{background:transparent}.dark .markdown a{color:#78b8ff}.dark .markdown hr,.dark .markdown th,.dark .markdown td,.dark .document-chip{border-color:#45454f}
 @media(max-width:700px){.message.assistant>.markdown{padding:12px;font-size:15px}.mode{max-width:50vw;overflow:hidden;text-overflow:ellipsis}.markdown th,.markdown td{padding:7px}}
+
+
+/* Aurora Glass — animated ambient light, optical rim highlights and readable content. */
+:root{
+  --aurora-base:#eaf0fa;
+  --aurora-a:rgba(106,169,255,.88);
+  --aurora-b:rgba(195,125,249,.78);
+  --aurora-c:rgba(67,222,204,.75);
+  --aurora-d:rgba(255,156,186,.83);
+  --aurora-e:rgba(255,215,152,.75);
+  --glass:rgba(255,255,255,.49);
+  --glass-dense:rgba(255,255,255,.74);
+  --glass-hover:rgba(255,255,255,.79);
+  --glass-rim:rgba(255,255,255,.78);
+  --glass-shadow:rgba(51,71,129,.13);
+  --glass-inner:rgba(255,255,255,.86);
+  --glass-muted:#39445d;
+  --glass-accent:#075ab7;
+  --chat-surface:rgba(255,255,255,.79);
+  --chat-user:rgba(214,233,255,.89);
+  color:#17243d;background:var(--aurora-base);
+}
+:root.dark{
+  --aurora-base:#11162c;
+  --aurora-a:rgba(50,104,224,.83);
+  --aurora-b:rgba(128,57,210,.75);
+  --aurora-c:rgba(14,155,161,.65);
+  --aurora-d:rgba(188,52,127,.66);
+  --aurora-e:rgba(165,100,61,.55);
+  --glass:rgba(17,24,48,.56);
+  --glass-dense:rgba(21,29,52,.83);
+  --glass-hover:rgba(45,55,88,.80);
+  --glass-rim:rgba(213,226,255,.25);
+  --glass-shadow:rgba(0,0,0,.24);
+  --glass-inner:rgba(232,239,255,.17);
+  --glass-muted:#d2daed;
+  --glass-accent:#b5d8ff;
+  --chat-surface:rgba(20,28,50,.86);
+  --chat-user:rgba(36,69,110,.85);
+  color:#f1f5ff;background:var(--aurora-base);
+}
+body{position:relative;isolation:isolate;overflow:hidden;background:var(--aurora-base)}
+body::before,body::after{
+  content:"";position:fixed;pointer-events:none;z-index:-1;
+  inset:-22%;transform-origin:center;will-change:transform;
+}
+body::before{
+  background:
+    radial-gradient(ellipse at 18% 25%,var(--aurora-a) 0%,transparent 46%),
+    radial-gradient(ellipse at 70% 21%,var(--aurora-b) 0%,transparent 43%),
+    radial-gradient(ellipse at 36% 78%,var(--aurora-c) 0%,transparent 44%),
+    radial-gradient(ellipse at 88% 76%,var(--aurora-d) 0%,transparent 47%),
+    var(--aurora-base);
+  animation:xz-aurora-flow 24s ease-in-out infinite alternate;
+}
+body::after{
+  inset:-12%;opacity:.69;
+  background:
+    radial-gradient(ellipse at 78% 62%,var(--aurora-e) 0%,transparent 36%),
+    radial-gradient(ellipse at 12% 79%,var(--aurora-b) 0%,transparent 41%),
+    radial-gradient(ellipse at 51% 2%,var(--aurora-c) 0%,transparent 38%);
+  animation:xz-aurora-light 32s ease-in-out infinite alternate;
+}
+@keyframes xz-aurora-flow{
+  0%{transform:translate3d(-5%,-2%,0) rotate(-8deg) scale(1.03)}
+  40%{transform:translate3d(6%,4%,0) rotate(9deg) scale(1.13)}
+  100%{transform:translate3d(-2%,6%,0) rotate(-5deg) scale(1.08)}
+}
+@keyframes xz-aurora-light{
+  0%{transform:translate3d(5%,-6%,0) rotate(12deg) scale(1.04)}
+  55%{transform:translate3d(-7%,4%,0) rotate(-12deg) scale(1.15)}
+  100%{transform:translate3d(5%,2%,0) rotate(6deg) scale(1.10)}
+}
+.layout{position:relative;z-index:0;grid-template-columns:264px minmax(0,1fr);gap:14px;padding:14px}
+main,.dark main{background:transparent;position:relative}
+aside,.dark aside,header,.dark header,.composer,.dark .composer,dialog,.dark dialog{
+  background:var(--glass);
+  border:1px solid var(--glass-rim);
+  box-shadow:inset 0 1px 1px var(--glass-inner),inset 0 -1px 1px var(--glass-rim),0 12px 40px var(--glass-shadow);
+  -webkit-backdrop-filter:blur(23px) saturate(155%);
+  backdrop-filter:blur(23px) saturate(155%);
+}
+aside,.dark aside{border-radius:29px;padding:23px 16px 16px}
+header,.dark header{border-radius:22px;min-height:60px;padding:0 18px;flex:none}
+header strong{font-size:14px;letter-spacing:.01em}
+.brand{padding:0 5px;letter-spacing:-.03em}
+.brand-sub,.history-label,.empty,.welcome p,.suggestions small,#notice,.message>b,.dark .history-label,.dark .empty,.dark .welcome p,.dark .suggestions small,.dark #notice,.dark .message>b{color:var(--glass-muted)}
+.logo,.orb,.dark .orb{
+  color:white;
+  border:1px solid rgba(255,255,255,.75);
+  background:radial-gradient(ellipse at 28% 14%,rgba(255,255,255,.85),transparent 39%),linear-gradient(135deg,#81e5e8 1%,#6096f3 39%,#9b80ed 72%,#e6a9dd);
+  box-shadow:inset 0 2px 4px rgba(255,255,255,.75),inset 0 -5px 10px rgba(64,54,158,.24),0 10px 24px rgba(56,94,185,.26);
+}
+.logo{border-radius:12px}
+.orb{width:90px;height:90px;border-radius:29px;font-size:49px;transform:rotate(-5deg);animation:xz-orb-float 7s ease-in-out infinite alternate}
+@keyframes xz-orb-float{from{transform:translateY(-3px) rotate(-5deg)}to{transform:translateY(5px) rotate(5deg)}}
+.orb span{right:13px;top:10px;font-size:20px}
+.welcome{width:min(800px,100%);padding-top:28px}
+.welcome h1{margin-top:27px;letter-spacing:-.065em;font-weight:750;font-size:clamp(34px,5vw,58px)}
+.welcome h1 span,.dark .welcome h1 span{color:var(--glass-accent)}
+.welcome p{font-size:15px}
+.suggestions{gap:13px;margin-top:32px}
+.suggestions button,.dark .suggestions button,.new,.dark .new,.mode,.dark .mode,.theme,.attach,.dark .attach{
+  background:var(--glass-dense);border:1px solid var(--glass-rim);
+  box-shadow:inset 0 1px 1px var(--glass-inner),0 5px 15px var(--glass-shadow);
+  color:inherit;
+  transition:background .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.suggestions button{border-radius:21px;padding:17px;min-height:109px}
+.suggestions span,.new span{color:var(--glass-accent)}
+.suggestions button:hover,.dark .suggestions button:hover,.new:hover,.dark .new:hover,.theme:hover,.attach:hover{
+  background:var(--glass-hover);border-color:var(--glass-rim);transform:translateY(-2px)
+}
+.new{margin:28px 0 23px;border-radius:16px;padding:13px 12px}
+.history-row{border-radius:12px}
+.history-row:hover{background:var(--glass)}
+.history-row.active,.dark .history-row.active{background:var(--glass-dense);box-shadow:inset 0 1px 1px var(--glass-inner)}
+.account,.dark .account{border-top-color:var(--glass-rim)}
+.avatar,.dark .avatar{background:var(--glass-dense);color:var(--glass-accent);border:1px solid var(--glass-rim)}
+.mode,.dark .mode{border-radius:999px;font-size:11px;color:var(--glass-accent);padding:7px 11px;box-shadow:inset 0 1px 1px var(--glass-inner)}
+.theme{width:37px;height:37px;border-radius:50%;display:grid;place-items:center;padding:0;font-size:18px;flex:none}
+.menu{border-radius:11px;color:inherit}
+.scroll{min-height:0;overscroll-behavior:contain}
+.messages,.bottom{width:min(850px,100%)}
+.messages:not(:empty){gap:22px;padding-top:25px;padding-bottom:20px}
+.message.assistant>.markdown,.dark .message.assistant>.markdown,.message.assistant>p,.dark .message.assistant>p{
+  background:var(--chat-surface);border:1px solid var(--glass-rim);border-radius:22px;
+  color:inherit;box-shadow:inset 0 1px 1px var(--glass-inner),0 5px 21px var(--glass-shadow);
+  padding:17px 21px;line-height:1.85;
+}
+.message.user>p,.dark .message.user>p{
+  background:var(--chat-user);border:1px solid var(--glass-rim);border-radius:20px 20px 5px 20px;
+  color:inherit;box-shadow:inset 0 1px 1px var(--glass-inner),0 4px 16px var(--glass-shadow);
+}
+.markdown p,.dark .message .markdown p{background:transparent;border:0;box-shadow:none;padding:0}
+.markdown h1,.markdown h2,.markdown h3{letter-spacing:-.025em}
+.markdown pre,.markdown code,.markdown th{background:rgba(119,147,199,.12)}
+.dark .markdown pre,.dark .markdown code,.dark .markdown th{background:rgba(0,0,0,.24)}
+.markdown pre code,.dark .markdown pre code{background:transparent}
+.copy{color:var(--glass-muted);padding:8px 7px}
+.document-chip,.dark .document-chip{background:var(--glass-dense);border-color:var(--glass-rim)}
+.bottom{flex:none;padding-bottom:env(safe-area-inset-bottom,0px)}
+.composer,.dark .composer{position:relative;border-radius:28px;background:var(--glass-dense);padding:12px 15px}
+.composer:focus-within{box-shadow:inset 0 1px 1px var(--glass-inner),0 0 0 3px rgba(91,149,240,.17),0 15px 40px var(--glass-shadow)}
+textarea{padding:9px 8px;line-height:1.55;font-size:16px}
+textarea::placeholder{color:var(--glass-muted);opacity:.83}
+.attach,.dark .attach{padding:8px 12px;border-radius:999px;font-size:12px;color:var(--glass-accent)}
+.send,.primary{
+  color:white;background:linear-gradient(145deg,#4489e8,#0757c3);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.7),0 4px 12px rgba(25,94,199,.30);
+  border:1px solid rgba(255,255,255,.52);transition:transform .18s ease;
+}
+.send{width:42px;height:42px;border-radius:50%;font-size:24px}
+.send:not(:disabled):hover{transform:translateY(-2px)}
+#notice{font-size:11px;margin:10px 0 4px;line-height:1.4}
+dialog,.dark dialog{background:var(--glass-dense);border-radius:28px;color:inherit}
+dialog::backdrop{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+dialog input{background:var(--glass-dense);border-color:var(--glass-rim);color:inherit}
+@media(max-width:700px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:0;padding:8px}
+  header,.dark header{min-height:54px;border-radius:18px;padding:0 9px;gap:7px}
+  .mode,.dark .mode{max-width:52vw;padding:6px 8px;font-size:10px}
+  .theme{height:32px;width:32px}
+  aside,.dark aside{inset:70px auto 8px 8px;border-radius:23px;width:min(280px,calc(100vw - 24px));padding:20px 14px;background:var(--glass-dense)}
+  .welcome{padding:24px 10px 16px}
+  .orb{width:73px;height:73px;border-radius:24px;font-size:41px}
+  .welcome h1{font-size:clamp(30px,9vw,45px);margin-top:20px}
+  .welcome p{font-size:14px}
+  .suggestions{gap:9px;margin-top:23px}
+  .suggestions button{min-height:0;border-radius:16px;padding:10px 12px}
+  .messages,.bottom{padding-left:5px;padding-right:5px}
+  .message.assistant>.markdown,.dark .message.assistant>.markdown{padding:14px 15px;border-radius:18px}
+  .composer,.dark .composer{padding:9px 11px;border-radius:23px}
+  .messages:not(:empty){padding-top:16px;gap:16px}
+}
+@media(max-height:500px){
+  .welcome{margin:0 auto;padding-top:16px}
+  .orb{width:55px;height:55px;font-size:31px;border-radius:18px}
+  .welcome h1{font-size:30px;margin-top:12px}
+  .suggestions{margin-top:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  body::before,body::after,.orb{animation:none!important;will-change:auto}
+  .suggestions button,.new,.theme,.attach,.send{transition:none!important}
+}
+@media(prefers-reduced-transparency:reduce){
+  :root{--glass:#eff3fc;--glass-dense:#f8faff;--chat-surface:#fff;--chat-user:#dfedff}
+  :root.dark{--glass:#1f2940;--glass-dense:#202a41;--chat-surface:#192238;--chat-user:#24456e}
+  body::before,body::after{opacity:.25}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  aside,.dark aside,header,.dark header,.composer,.dark .composer,dialog,.dark dialog{background:var(--glass-dense)}
+}
