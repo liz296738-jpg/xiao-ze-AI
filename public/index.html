@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fafbfe">
+<title>小泽 · AI 助手</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar" aria-label="会话侧栏">
+    <div class="brand"><span class="logo" aria-hidden="true">✦</span><span>小泽<span class="brand-sub"> AI 助手</span></span></div>
+    <button class="new" id="new" type="button"><span aria-hidden="true">＋</span> 新建对话</button>
+    <div class="history-label">聊天历史</div>
+    <div id="history"></div>
+    <button type="button" class="account" id="account"><span class="avatar" aria-hidden="true">泽</span><span id="account-text">登录账户</span><span class="account-arrow" aria-hidden="true">›</span></button>
+  </aside>
+  <main>
+    <header><button type="button" class="menu" id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="显示聊天侧栏">☰</button><strong id="conversation-title">新对话</strong><span id="mode" class="mode">小泽</span><button id="theme" class="theme" type="button" aria-label="切换深浅色">◐</button></header>
+    <div class="scroll" id="scroll">
+      <section class="welcome" id="welcome">
+        <div class="orb" aria-hidden="true">✦<span>✧</span></div>
+        <h1>你好，我是<span>小泽</span>。</h1>
+        <p>从一个问题开始。学习、写作，或一起想个新点子。</p>
+        <div class="suggestions">
+          <button type="button" data-prompt="帮我用一个生活中的例子解释什么是机器学习。"><span aria-hidden="true">◎</span><b>学点新知识</b><small>用生活中的例子理解机器学习</small></button>
+          <button type="button" data-prompt="帮我写一段简洁自然的课堂自我介绍。"><span aria-hidden="true">✎</span><b>开始写作</b><small>写一段简洁的课堂自我介绍</small></button>
+          <button type="button" data-prompt="给我三个适合课堂展示的创意选题。"><span aria-hidden="true">✧</span><b>找点灵感</b><small>想三个课堂展示的创意选题</small></button>
+        </div>
+      </section>
+      <section id="messages" class="messages" aria-label="聊天消息" aria-live="polite"></section>
+    </div>
+    <div class="bottom">
+      <form class="composer" id="composer">
+        <div id="attachment" hidden></div>
+        <textarea id="prompt" placeholder="给小泽发消息…" aria-label="消息内容" maxlength="8000" rows="2"></textarea>
+        <div class="controls">
+          <button id="attach" class="attach" type="button" title="上传图片">＋ <span>上传图片</span></button>
+          <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          <button id="send" type="submit" class="send" aria-label="发送消息">↑</button>
+        </div>
+      </form>
+      <p id="notice" role="status"></p>
+    </div>
+  </main>
+</div>
+<dialog id="login">
+  <form id="login-form">
+    <button class="close" id="close" type="button" aria-label="关闭">×</button>
+    <span class="logo" aria-hidden="true">✦</span>
+    <h2>登录小泽</h2>
+    <label>用户名<input name="username" autocomplete="username" required></label>
+    <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+    <p role="alert" id="login-error"></p>
+    <button type="submit" class="primary">登录</button>
+  </form>
+</dialog>
+</body>
+</html>
