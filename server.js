@@ -1,0 +1,111 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+
+const password = process.env.ADMIN_PASSWORD || '13456';
+const secret = process.env.SESSION_SECRET || randomBytes(32);
+const apiKey = process.env.DEEPSEEK_API_KEY;
+const demo = !apiKey;
+const assets = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/app.js', ['app.js', 'text/javascript; charset=utf-8']]
+]);
+const sign = value => createHmac('sha256', secret).update(value).digest('hex');
+const equal = (a, b) => timingSafeEqual(Buffer.from(sign(a)), Buffer.from(sign(b)));
+const attempts = new Map();
+const chatLimits = new Map();
+
+function authenticated(req) {
+  const cookie = req.headers.cookie?.match(/(?:^|; )xiaoze=([^;]+)/)?.[1] || '';
+  const [expiry, signature] = cookie.split('.');
+  return Number(expiry) > Date.now() && equal(sign(expiry), signature || '');
+}
+
+async function body(req) {
+  let data = '';
+  for await (const chunk of req) {
+    data += chunk;
+    if (data.length > 12_000_000) throw new Error('内容太长，请缩短后重试。');
+  }
+  return JSON.parse(data);
+}
+
+createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  const json = (status, data) => {
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(data));
+  };
+  const path = new URL(req.url, 'http://local').pathname;
+  const cookie = value => 'xiaoze=' + value + '; Path=/; HttpOnly; SameSite=Strict' +
+    (process.env.RENDER || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+  try {
+    if (req.method === 'GET' && assets.has(path)) {
+      const [file, type] = assets.get(path);
+      const content = await readFile(new URL('./public/' + file, import.meta.url));
+      res.writeHead(200, { 'Content-Type': type });
+      return res.end(content);
+    }
+    if (req.method === 'GET' && path === '/health') return json(200, { ok: true });
+    if (req.method === 'GET' && path === '/api/session') return json(200, { signedIn: authenticated(req), demo });
+    if (req.method === 'POST' && path === '/api/login') {
+      const { username, password: supplied } = await body(req);
+      const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+      const now = Date.now();
+      for (const [key, value] of attempts) if (value.until < now) attempts.delete(key);
+      const limit = attempts.get(ip) || { count: 0, until: now + 600_000 };
+      if (limit.count >= 10) return json(429, { error: '尝试次数过多，请稍后再试。' });
+      if (username !== 'admin' || typeof supplied !== 'string' || !equal(supplied, password)) {
+        limit.count += 1;
+        attempts.set(ip, limit);
+        return json(401, { error: '用户名或密码错误。' });
+      }
+      attempts.delete(ip);
+      const expiry = String(now + 604_800_000);
+      res.setHeader('Set-Cookie', cookie(expiry + '.' + sign(expiry)) + '; Max-Age=604800');
+      return json(200, { signedIn: true, demo });
+    }
+    if (req.method === 'POST' && path === '/api/logout') {
+      res.setHeader('Set-Cookie', cookie('') + '; Max-Age=0');
+      return json(200, { ok: true });
+    }
+    if (req.method === 'POST' && path === '/api/chat') {
+      if (!authenticated(req)) return json(401, { error: '登录已过期，请重新登录。' });
+      const { messages } = await body(req);
+      const valid = Array.isArray(messages) && messages.length > 0 && messages.length <= 24 &&
+        messages.every(m => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string' && m.content.length <= 8000 &&
+          (!m.image || (m.role === 'user' && typeof m.image === 'string' && m.image.length <= 1_500_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.image))));
+      if (!valid || messages.at(-1).role !== 'user') return json(400, { error: '消息格式有误。' });
+      if (demo) {
+        const question = messages.at(-1).content || '图片附件';
+        return json(200, { reply: '已收到你的问题：「' + question.slice(0, 200) + '」\n\n这是演示回复，并非模型生成。配置 DeepSeek 后，小泽就能结合聊天上下文及上传的图片生成回答。你可以继续体验发送消息、查看历史和删除会话。' });
+      }
+      if (!process.env.ADMIN_PASSWORD || password.length < 10 || password === '13456') return json(503, { error: '请先为正式 AI 服务配置独立的登录密码。' });
+      const now = Date.now();
+      const limit = chatLimits.get('admin') || { count: 0, until: now + 60_000 };
+      if (limit.until <= now) { limit.count = 0; limit.until = now + 60_000; }
+      if (limit.count >= 8) return json(429, { error: '请求频率过高，请稍后重试。' });
+      limit.count++;
+      chatLimits.set('admin', limit);
+      try {
+        const upstream = await fetch('https://api.deepseek.com/chat/completions', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: process.env.DEEPSEEK_MODEL || 'deepseek-flash', thinking: {type:'disabled'}, max_tokens: 4096, messages: [{role:'system',content:'你是小泽 AI，一位友好、准确的中文学习和生活助手。'}, ...messages.map(({role, content, image}) => ({role, content: image ? [{type:'text',text:content || '请分析这张图片。'},{type:'image_url',image_url:{url:image}}] : content}))] }),
+          signal: AbortSignal.timeout(100_000)
+        });
+        if (!upstream.ok) return json(502, { error: 'DeepSeek 暂时无法回答，请稍后重试。' });
+        const reply = (await upstream.json()).choices?.[0]?.message?.content;
+        if (!reply) return json(502, { error: 'DeepSeek 没有返回可显示的回答。' });
+        return json(200, { reply });
+      } catch {
+        return json(502, { error: '连接 DeepSeek 失败，请稍后重试。' });
+      }
+    }
+    return json(404, { error: '页面不存在。' });
+  } catch {
+    if (!res.headersSent) json(400, { error: '请求无效或内容过长。' });
+  }
+}).listen(process.env.PORT || 3000, '0.0.0.0');
