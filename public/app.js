@@ -2,13 +2,17 @@ const byId = id => document.getElementById(id);
 const storageKey = () => signedIn ? 'xiaoze.admin.history.v1' : 'xiaoze.guest.history.v1';
 let remaining = null;
 let demoMode = true;
-function updateMode() { byId('mode').textContent = (demoMode ? '演示模式' : 'DeepSeek') + (signedIn ? ' · 管理员' : ' · 访客剩余 ' + (remaining ?? '…') + ' 次'); }
+function updateMode() { byId('mode').textContent = (demoMode ? '小泽 AI · 演示模式' : '小泽 AI') + (signedIn ? ' · 管理员' : ' · 访客剩余 ' + (remaining ?? '…') + ' 次'); }
 const defaultNotice = 'AI 生成的回答可能有误，请核实重要信息。';
 let signedIn = false;
 let conversations = [];
 let activeId = null;
 let image = null;
 let pending = null;
+let attachmentLoading = false;
+let attachmentVersion = 0;
+const md = typeof window.markdownit === 'function' ? window.markdownit({html:false,breaks:true,linkify:false}).disable('image') : null;
+if (md) md.validateLink = url => /^(https?:\/\/|mailto:)/i.test(url);
 
 async function request(path, data) {
   const options = data === undefined ? {} : {
@@ -60,7 +64,7 @@ function render() {
   byId('account-text').textContent = signedIn ? 'admin · 退出登录' : '登录账户';
   byId('conversation-title').textContent = chat?.title || '新对话';
   byId('welcome').hidden = Boolean(chat?.messages.length);
-  byId('send').disabled = Boolean(pending);
+  byId('send').disabled = Boolean(pending || attachmentLoading);
   if (!conversations.length) list.append(element('p', '还没有聊天记录', 'empty'));
 
   for (const item of conversations) {
@@ -97,7 +101,16 @@ function render() {
       preview.alt = entry.image.name;
       message.append(preview);
     }
-    if (entry.content) message.append(element('p', entry.content));
+    if (entry.document) message.append(element('div', '▤  ' + entry.document.name + (entry.document.truncated ? ' · 部分内容' : ''), 'document-chip'));
+    if (entry.content) {
+      if (entry.role === 'assistant' && md) {
+        const content = element('div', '', 'markdown');
+        content.innerHTML = md.render(entry.content);
+        for (const link of content.querySelectorAll('a')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+        for (const table of content.querySelectorAll('table')) { const wrap = element('div','','table-wrap'); table.before(wrap); wrap.append(table); }
+        message.append(content);
+      } else message.append(element('p', entry.content));
+    }
     if(entry.role === 'assistant') { const copy = element('button','复制回答','copy'); copy.onclick=async()=>{try{await navigator.clipboard.writeText(entry.content);copy.textContent='已复制';}catch{notice('无法复制，请手动选择文字。');}}; message.append(copy); }
     messages.append(message);
   }
@@ -127,45 +140,99 @@ function showLogin() {
 }
 
 function setImage(attachment) {
+  attachmentVersion++;
   image = attachment;
   const container = byId('attachment');
   container.replaceChildren();
   container.hidden = !attachment;
   byId('file').value = '';
   if (!attachment) return;
-  const preview = element('img');
-  preview.src = attachment.src;
-  preview.alt = '附件预览';
+  const preview = element(attachment.kind === 'document' ? 'span' : 'img');
+  if (attachment.kind === 'document') { preview.className = 'file-icon'; preview.textContent = '▤'; }
+  else { preview.src = attachment.src; preview.alt = '附件预览'; }
   const clear = element('button', '×');
   clear.type = 'button';
   clear.setAttribute('aria-label', '移除附件');
   clear.onclick = () => setImage(null);
-  container.append(preview, element('span', attachment.name), clear);
+  container.append(preview, element('span', attachment.name + (attachment.truncated ? ' · 部分内容' : '')), clear);
 }
 
+const DOCUMENT_LIMIT = 18000;
+let mammothLoader;
+function loadMammoth() {
+  if (window.mammoth) return Promise.resolve(window.mammoth);
+  if (!mammothLoader) mammothLoader = new Promise((resolve,reject)=>{
+    const script = document.createElement('script');
+    script.src='/vendor/mammoth.js';
+    script.onload=()=>window.mammoth ? resolve(window.mammoth) : reject(new Error('Word 解析组件加载失败'));
+    script.onerror=()=>{script.remove();reject(new Error('Word 解析组件加载失败'));};
+    document.head.append(script);
+  }).catch(err=>{mammothLoader=null;throw err;});
+  return mammothLoader;
+}
+async function extractDocument(file, extension) {
+  let text='', truncated=false;
+  if (extension === 'pdf') {
+    const pdfjs = await import('/vendor/pdf.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.mjs';
+    const task = pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,cMapUrl:'/vendor/cmaps/',cMapPacked:true});
+    try {
+      const pdf=await task.promise;
+      const pages=Math.min(pdf.numPages,50);
+      truncated=pdf.numPages>pages;
+      for(let n=1;n<=pages;n++){
+        const page=await pdf.getPage(n);
+        const content=await page.getTextContent();
+        text+='\n[第 '+n+' 页]\n'+content.items.map(item=>typeof item.str==='string'?item.str+(item.hasEOL?'\n':' '):'').join('');
+        page.cleanup();
+        if(text.length>DOCUMENT_LIMIT){truncated=true;break;}
+      }
+      if(!text.replace(/\[第 \d+ 页\]/g,'').trim()) throw new Error('PDF 没有可提取的文字，扫描件请转换成图片上传。');
+    } finally { await task.destroy(); }
+  } else if(extension==='docx') {
+    const mammoth=await loadMammoth();
+    text=(await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()})).value;
+  } else {
+    text=await file.text();
+    if(text.includes('\u0000')) throw new Error('无法读取此文件，请转换成 UTF-8 文本。');
+  }
+  if(!text.trim()) throw new Error('文件没有可读取的文字。');
+  return {kind:'document',name:file.name.slice(0,250),text:text.slice(0,DOCUMENT_LIMIT),truncated:truncated||text.length>DOCUMENT_LIMIT};
+}
 byId('file').onchange = async () => {
   const file = byId('file').files[0];
   if (!file) return;
-  if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-    notice('请选择 10 MB 以内的 PNG、JPEG、WebP 或 GIF 图片。');
-    byId('file').value = '';
+  const extension=file.name.split('.').pop().toLowerCase();
+  const isImage=['image/png','image/jpeg','image/webp','image/gif'].includes(file.type);
+  const isDocument=['pdf','docx','txt','md','csv','json','log','xml','html','py','js','java','c','cpp'].includes(extension);
+  if ((!isImage&&!isDocument) || file.size > 10 * 1024 * 1024) {
+    notice('请选择 10 MB 以内的图片、PDF、DOCX 或文本文件。');
+    byId('file').value='';
     return;
   }
+  const version=++attachmentVersion;
+  attachmentLoading=true; byId('attach').disabled=true; byId('send').disabled=true;
+  notice('正在读取附件…');
   try {
-    const bitmap = await createImageBitmap(file);
-    const canvas = document.createElement('canvas');
-    const scale = Math.min(1, 960 / Math.max(bitmap.width, bitmap.height));
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext('2d');
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    setImage({ name: file.name, src: canvas.toDataURL('image/jpeg', .78) });
-    notice();
-  } catch {
-    notice('图片无法读取，请选择其他文件。');
+    let result;
+    if(isImage){
+      const bitmap=await createImageBitmap(file);
+      const canvas=document.createElement('canvas');
+      const scale=Math.min(1,960/Math.max(bitmap.width,bitmap.height));
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const context=canvas.getContext('2d');
+      context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+      context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+      result={name:file.name,src:canvas.toDataURL('image/jpeg',.78)};
+    } else result=await extractDocument(file,extension);
+    if(version!==attachmentVersion)return;
+    setImage(result);
+    notice(result.truncated?'文件较长，仅提取前 50 页或 18,000 字符。':'附件已就绪，可以针对内容提问。');
+  } catch(error) {
+    if(version===attachmentVersion) notice(error.message||'附件无法读取，请选择其他文件。');
+  } finally {
+    attachmentLoading=false;byId('attach').disabled=false;byId('send').disabled=Boolean(pending);byId('file').value='';
   }
 };
 
@@ -173,7 +240,7 @@ byId('composer').onsubmit = async event => {
   event.preventDefault();
   const input = byId('prompt');
   const content = input.value.trim();
-  if ((!content && !image) || pending) return;
+  if ((!content && !image) || pending || attachmentLoading) return;
   if (!signedIn && remaining === 0) { showLogin(); byId('login-error').textContent = '20 次免费试用已用完，请登录管理员账户。'; return; }
   let chat = current();
   if (!chat) {
@@ -182,7 +249,7 @@ byId('composer').onsubmit = async event => {
     conversations.unshift(chat);
     activeId = chat.id;
   }
-  const entry = { role:'user', content, image };
+  const entry = { role:'user', content: content || (image?.kind === 'document' ? '请阅读并总结这份文件。' : ''), image: image?.kind === 'document' ? null : image, document: image?.kind === 'document' ? image : null };
   chat.messages.push(entry);
   pending = chat;
   input.value = '';
@@ -191,7 +258,7 @@ byId('composer').onsubmit = async event => {
   render();
   try {
     const messages = chat.messages.slice(-24).map(m => ({
-      role: m.role, content: (m.content || '已附加图片').slice(0, 8000), ...(m.image ? {image:m.image.src} : {})
+      role: m.role, content: (m.content || '已附加图片').slice(0, 8000), ...(m.image ? {image:m.image.src} : {}), ...(m.document ? {document:{name:m.document.name,text:m.document.text}} : {})
     }));
     while (messages.length > 1 && JSON.stringify(messages).length > 8_000_000) messages.shift();
     const answer = await request('/api/chat', {messages});
@@ -202,7 +269,7 @@ byId('composer').onsubmit = async event => {
     chat.messages.pop();
     if (activeId === chat.id && !input.value && !image) {
       input.value = entry.content;
-      setImage(entry.image);
+      setImage(entry.document || entry.image);
     }
     if (!chat.messages.length) {
       conversations = conversations.filter(item => item !== chat);

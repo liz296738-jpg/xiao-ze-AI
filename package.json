@@ -1,1 +1,17 @@
-{"name":"xiaoze-ai","version":"1.0.0","private":true,"type":"module","scripts":{"start":"node server.js"},"engines":{"node":">=22"}}
+{
+  "name": "xiaoze-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "markdown-it": "14.1.0",
+    "mammoth": "1.9.0",
+    "pdfjs-dist": "4.10.38"
+  }
+}

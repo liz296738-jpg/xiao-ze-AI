@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#fafbfe">
 <title>小泽 · AI 助手</title>
 <link rel="stylesheet" href="/style.css">
+<script src="/vendor/markdown-it.js"></script>
 <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -37,8 +38,8 @@
         <div id="attachment" hidden></div>
         <textarea id="prompt" placeholder="给小泽发消息…" aria-label="消息内容" maxlength="8000" rows="2"></textarea>
         <div class="controls">
-          <button id="attach" class="attach" type="button" title="上传图片">＋ <span>上传图片</span></button>
-          <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          <button id="attach" class="attach" type="button" title="上传附件">＋ <span>上传附件</span></button>
+          <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json,.log,.xml,.html,.py,.js,.java,.c,.cpp" hidden>
           <button id="send" type="submit" class="send" aria-label="发送消息">↑</button>
         </div>
       </form>
