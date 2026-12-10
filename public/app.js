@@ -1,3 +1,4 @@
+import { installMath } from "./math.js";
 const byId = id => document.getElementById(id);
 const storageKey = () => signedIn ? 'xiaoze.admin.history.v1' : 'xiaoze.guest.history.v1';
 let remaining = null;
@@ -12,7 +13,10 @@ let pending = null;
 let attachmentLoading = false;
 let attachmentVersion = 0;
 const md = typeof window.markdownit === 'function' ? window.markdownit({html:false,breaks:true,linkify:false}).disable('image') : null;
-if (md) md.validateLink = url => /^(https?:\/\/|mailto:)/i.test(url);
+if (md) {
+  md.validateLink = url => /^(https?:\/\/|mailto:)/i.test(url);
+  if (window.katex) installMath(md, window.katex);
+}
 
 async function request(path, data) {
   const options = data === undefined ? {} : {

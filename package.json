@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test tests/math.test.js",
+    "postinstall": "npm test"
   },
   "engines": {
     "node": ">=22"
@@ -12,6 +14,7 @@
   "dependencies": {
     "markdown-it": "14.1.0",
     "mammoth": "1.9.0",
-    "pdfjs-dist": "4.10.38"
+    "pdfjs-dist": "4.10.38",
+    "katex": "0.19.1"
   }
 }

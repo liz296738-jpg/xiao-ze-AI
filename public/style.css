@@ -294,3 +294,14 @@ dialog input{background:var(--glass-dense);border-color:var(--glass-rim);color:i
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   aside,.dark aside,header,.dark header,.composer,.dark .composer,dialog,.dark dialog{background:var(--glass-dense)}
 }
+
+/* Math: readable equations in light/dark mode and scrollable on small screens. */
+.markdown .math-inline{display:inline;color:inherit;overflow-wrap:normal}
+.markdown .math-inline .katex{font-size:1.07em}
+.markdown .math-display{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:8px 2px;margin:.45em 0;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.markdown .math-display .katex-display{margin:.28em 0;text-align:left}
+.markdown .math-display .katex-display>.katex{display:inline-block;min-width:100%;text-align:center;white-space:nowrap}
+.markdown .math-display .katex{font-size:1.12em}
+.markdown .math-error{color:inherit;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:.9em}
+.markdown .katex-html{color:inherit}
+@media(max-width:700px){.markdown .math-display .katex{font-size:1.02em}}

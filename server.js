@@ -10,6 +10,9 @@ const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/math.js', ['math.js','text/javascript; charset=utf-8']],
+  ['/vendor/katex.min.js', ['../node_modules/katex/dist/katex.min.js','text/javascript; charset=utf-8']],
+  ['/vendor/katex.min.css', ['../node_modules/katex/dist/katex.min.css','text/css; charset=utf-8']],
   ['/vendor/markdown-it.js', ['../node_modules/markdown-it/dist/markdown-it.min.js','text/javascript; charset=utf-8']],
   ['/vendor/mammoth.js', ['../node_modules/mammoth/mammoth.browser.min.js','text/javascript; charset=utf-8']],
   ['/vendor/pdf.mjs', ['../node_modules/pdfjs-dist/legacy/build/pdf.mjs','text/javascript; charset=utf-8']],
@@ -52,7 +55,7 @@ async function body(req) {
 
 createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   const json = (status, data) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(data));
@@ -64,6 +67,13 @@ createServer(async (req, res) => {
     if (req.method === 'GET' && /^\/vendor\/cmaps\/[A-Za-z0-9_-]+\.bcmap$/.test(path)) {
       const content = await readFile(new URL('./node_modules/pdfjs-dist/cmaps/' + path.split('/').pop(), import.meta.url));
       res.writeHead(200, {'Content-Type':'application/octet-stream','Cache-Control':'public, max-age=86400'});
+      return res.end(content);
+    }
+    if (req.method === 'GET' && /^\/vendor\/fonts\/KaTeX_[A-Za-z0-9_-]+\.(woff2|woff|ttf)$/.test(path)) {
+      const file = path.split('/').pop();
+      const content = await readFile(new URL('./node_modules/katex/dist/fonts/' + file, import.meta.url));
+      const type = file.endsWith('.woff2') ? 'font/woff2' : file.endsWith('.woff') ? 'font/woff' : 'font/ttf';
+      res.writeHead(200, {'Content-Type':type, 'Cache-Control':'public, max-age=86400'});
       return res.end(content);
     }
     if (req.method === 'GET' && assets.has(path)) {
